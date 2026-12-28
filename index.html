@@ -144,8 +144,8 @@
   .stepper__btn { width: 42px; height: 42px; font-size: 24px; }
   .stepper__value { min-width: 70px; text-align: center; font-size: 26px; font-weight: 700; color: var(--primary); }
   .stepper__value small { font-size: 13px; font-weight: 400; }
-  .quick-row { display: flex; gap: 8px; margin-top: 12px; }
-  .quick-row > * { flex: 1; height: 34px; background: #F1F5F9; border: none; font-size: 13px; }
+  .quick-row { display: flex; gap: 10px; margin-top: 2px; }
+  .quick-row > * { flex: 1; height: 46px; background: #F1F5F9; border: none; font-size: 15px; }
   .quick-row > .quick-chip--active { background: var(--primary); color: #fff; font-weight: 600; }
   .amount { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--primary); color: #fff; }
   .amount__row { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
@@ -236,6 +236,7 @@
   'use strict';
 
   const STORAGE_KEY = 'qiushi_html_demo_v1';
+  const ALLOWED_USER_COUNTS = [2, 4]; // 单片场地仅支持 2 人 / 4 人（2026-12-28 业务规则修订）
   const COURTS = [
     { courtId: 'court_A', name: 'A场地' },
     { courtId: 'court_B', name: 'B场地' },
@@ -378,7 +379,7 @@
     const active = S.orders.find(o => o.courtId === courtId && o.status === 'active');
     if (active || court.currentOrderId) return { ok: false, message: '该场地已有有效订单，不能重复开场' };
     const count = Number(userCount);
-    if (!Number.isInteger(count) || count < 1 || count > 20) return { ok: false, message: '使用人数须为 1~20 之间的整数' };
+    if (ALLOWED_USER_COUNTS.indexOf(count) === -1) return { ok: false, message: '使用人数仅支持 2 人或 4 人' };
     if (!proofData) return { ok: false, message: '请先上传付款截图凭证' };
     const now = getServerNow();
     const { unitPrice, durationSeconds } = S.settings;
@@ -566,7 +567,7 @@
       '<span>演示控制台（非真实业务）</span><span>' + (UI.showDemoPanel ? '收起 ▲' : '展开 ▼') + '</span></div>' +
       (UI.showDemoPanel ? '<div class="panel__body"><div class="panel__label">选择场地</div><div class="chip-row">' + chips + '</div>' +
         '<div class="panel__label">切换 ' + esc(demoName) + ' 状态</div><div class="preset-grid">' + presets +
-        '<button class="preset-btn preset-btn--full btn-dashed" onclick="API.resetDemo()">恢复默认四态</button></div>' +
+        '<button class="preset-btn preset-btn--full btn-dashed" onclick="API.resetDemo()">重置</button></div>' +
         '<div class="panel__note">倒计时按 180 分钟 / 15 分钟阈值实时计算；超时不自动释放场地。</div></div>' : '') +
       '</div>' +
       '<div class="actions"><button class="btn-primary" onclick="API.scanSim()">扫码使用</button>' +
@@ -584,7 +585,7 @@
       expired: '该场地已超时但尚未确认离场，不能创建新订单。',
       disabled: '该场地已暂停开放，暂不可使用。'
     };
-    const quick = [2, 4, 6, 8].map(n => '<button class="' + (UI.count === n ? 'quick-chip--active' : '') +
+    const quick = ALLOWED_USER_COUNTS.map(n => '<button class="' + (UI.count === n ? 'quick-chip--active' : '') +
       '" onclick="API.setCount(' + n + ')">' + n + '人</button>').join('');
     const submitDisabled = blocked || !UI.proofData;
 
@@ -595,10 +596,7 @@
       '<div class="court-head__rule">30元 / 人 / 次 · 整片场地共享 3 小时</div></div>' +
       (blocked ? '<div class="card section"><div class="section__title" style="color:#991B1B">当前不可开场</div>' +
         '<div style="font-size:13px;color:#64748B">' + esc(reasons[court.status] || '当前不可开场。') + '</div></div>' : '') +
-      '<div class="card section"><div class="section__title">① 选择使用人数 <span style="color:#DC2626">*</span></div>' +
-      '<div class="stepper"><button class="stepper__btn" onclick="API.setCount(' + (UI.count - 1) + ')" ' + (UI.count <= 1 ? 'disabled' : '') + '>−</button>' +
-      '<div class="stepper__value">' + UI.count + ' <small>人</small></div>' +
-      '<button class="stepper__btn" onclick="API.setCount(' + (UI.count + 1) + ')" ' + (UI.count >= 20 ? 'disabled' : '') + '>+</button></div>' +
+      '<div class="card section"><div class="section__title">① 选择使用人数（2人 / 4人） <span style="color:#DC2626">*</span></div>' +
       '<div class="quick-row">' + quick + '</div>' +
       '<div class="amount"><div class="amount__row"><span>应付总额</span><span class="amount__num">¥' + (UI.count * 30) + '</span></div>' +
       '<div class="amount__formula">' + UI.count + ' 人 × 30 元 = ' + (UI.count * 30) + ' 元 · 全队共享 3 小时</div></div></div>' +
@@ -786,7 +784,7 @@
         actions.appendChild(b);
       });
     },
-    setCount(n) { UI.count = Math.max(1, Math.min(20, n)); renderBookingOnly(); },
+    setCount(n) { UI.count = ALLOWED_USER_COUNTS.indexOf(Number(n)) >= 0 ? Number(n) : 2; renderBookingOnly(); },
     useDemoProof() { UI.proofData = DEMO_PROOF; UI.proofLabel = '示例凭证（仅演示，非正式付款凭证）'; renderBookingOnly(); },
     onProofFile(event) {
       const file = event.target.files && event.target.files[0];
