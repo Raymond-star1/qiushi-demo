@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>球时 · 演示版（校园匹克球馆自助计时）</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+  :root {
+    --primary: #102A54; --primary-light: #1E4B9E; --green: #16A34A;
+    --orange: #F59E0B; --red: #DC2626; --gray: #94A3B8;
+    --bg: #F4F6FA; --text: #0F172A; --sub: #64748B; --card: #FFFFFF;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; background: #E5EAF2; color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    font-size: 14px;
+  }
+  .app {
+    max-width: 480px; min-height: 100vh; margin: 0 auto; background: var(--bg);
+    padding-bottom: 68px; position: relative;
+  }
+  .demo-banner {
+    display: flex; align-items: center; gap: 8px; padding: 10px 14px;
+    background: #FEF3C7; color: #92400E; font-size: 11px; line-height: 1.4;
+  }
+  .demo-banner__tag {
+    padding: 2px 8px; border-radius: 4px; background: var(--orange);
+    color: #fff; font-weight: 600; flex-shrink: 0; font-size: 11px;
+  }
+  .page { padding: 12px 14px 24px; }
+  .card {
+    background: var(--card); border-radius: 14px;
+    box-shadow: 0 3px 12px rgba(16, 42, 84, 0.06);
+  }
+  /* 所有按钮统一 flex 垂直居中，避免文字偏下 */
+  button, .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0; margin: 0; border: 1px solid #CBD5E1; border-radius: 10px;
+    background: #fff; color: var(--primary); font: inherit; font-size: 14px;
+    cursor: pointer; line-height: normal; text-align: center;
+  }
+  button:active { opacity: 0.85; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--primary); color: #fff; border: none; font-weight: 600; }
+  .btn-danger { border-color: #FCA5A5; color: #B91C1C; }
+  .btn-dashed { border: 1px dashed var(--orange); color: #92400E; }
+  .btn-block { width: 100%; height: 46px; font-size: 16px; }
+  .hero {
+    position: relative; padding: 20px 18px; border-radius: 16px; color: #fff;
+    background: linear-gradient(135deg, #102A54 0%, #1E4B9E 100%);
+  }
+  .hero__admin {
+    position: absolute; top: 14px; right: 14px; padding: 4px 10px;
+    border-radius: 999px; background: rgba(255,255,255,0.18);
+    color: #fff; border: none; font-size: 11px; height: 26px;
+  }
+  .hero__title { font-size: 28px; font-weight: 700; letter-spacing: 2px; }
+  .hero__sub { margin-top: 4px; font-size: 13px; opacity: 0.9; }
+  .hero__rule {
+    display: inline-block; margin-top: 14px; padding: 5px 12px;
+    border-radius: 999px; background: rgba(255,255,255,0.16); font-size: 12px;
+  }
+  .section-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin: 18px 2px 10px;
+  }
+  .section-head__title { font-size: 16px; font-weight: 600; }
+  .section-head__meta { font-size: 12px; color: var(--sub); }
+  .court-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .court-card { padding: 14px 12px; border-left: 4px solid transparent; cursor: pointer; }
+  .court-card--available { border-left-color: var(--green); }
+  .court-card--active { border-left-color: #1D4ED8; }
+  .court-card--warning { border-left-color: var(--orange); }
+  .court-card--expired { border-left-color: var(--red); }
+  .court-card--disabled { border-left-color: var(--gray); }
+  .court-card__head { display: flex; align-items: center; justify-content: space-between; }
+  .court-card__name { font-size: 17px; font-weight: 700; }
+  .tag {
+    padding: 3px 8px; border-radius: 999px; font-size: 11px; white-space: nowrap;
+  }
+  .tag--available, .tag--completed { background: #DCFCE7; color: #166534; }
+  .tag--active { background: #DBEAFE; color: #1E40AF; }
+  .tag--warning { background: #FEF3C7; color: #92400E; }
+  .tag--expired, .tag--cancelled { background: #FEE2E2; color: #991B1B; }
+  .tag--disabled { background: #E2E8F0; color: #475569; }
+  .court-card__time {
+    margin-top: 10px; font-size: 20px; font-weight: 700;
+    font-variant-numeric: tabular-nums; color: var(--primary);
+  }
+  .court-card--warning .court-card__time { color: #D97706; }
+  .court-card--expired .court-card__time { color: var(--red); font-size: 15px; }
+  .court-card--disabled .court-card__time { color: var(--gray); }
+  .court-card__hint { margin-top: 6px; font-size: 11px; color: var(--sub); line-height: 1.4; }
+  .legend {
+    display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 12px;
+    padding: 10px 12px; font-size: 11px; color: var(--sub);
+  }
+  .legend__item { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot--green { background: var(--green); } .dot--blue { background: #1D4ED8; }
+  .dot--orange { background: var(--orange); } .dot--red { background: var(--red); }
+  .dot--gray { background: var(--gray); }
+  .panel { margin-top: 14px; padding: 12px 14px; border: 1px dashed var(--orange); }
+  .panel__head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 600; color: #92400E; cursor: pointer; }
+  .panel__body { margin-top: 12px; }
+  .panel__label { margin: 10px 0 6px; font-size: 12px; color: var(--sub); }
+  .chip-row { display: flex; gap: 8px; }
+  .chip {
+    flex: 1; height: 32px; border-radius: 8px; background: #F1F5F9;
+    border: none; color: #475569; font-size: 13px;
+  }
+  .chip--active { background: var(--primary); color: #fff; font-weight: 600; }
+  .preset-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .preset-btn { height: 34px; font-size: 12px; }
+  .preset-btn--full { grid-column: 1 / -1; }
+  .panel__note { margin-top: 10px; font-size: 11px; color: #92400E; line-height: 1.5; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; }
+  .actions > * { flex: 1; height: 44px; font-size: 15px; font-weight: 600; }
+  .footer-note { margin-top: 16px; text-align: center; font-size: 11px; color: var(--sub); line-height: 1.6; }
+  .tabbar {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 100%; max-width: 480px; height: 56px; display: flex;
+    background: #fff; border-top: 1px solid #E2E8F0; z-index: 20;
+  }
+  .tabbar__item {
+    flex: 1; border: none; border-radius: 0; background: transparent;
+    color: var(--sub); font-size: 13px; flex-direction: column; gap: 2px;
+  }
+  .tabbar__item--active { color: var(--primary); font-weight: 600; }
+  .tabbar__icon { font-size: 17px; line-height: 1; }
+  .topbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .back-btn { height: 34px; padding: 0 12px; font-size: 13px; }
+  .topbar__title { font-size: 16px; font-weight: 600; }
+  .court-head { padding: 18px; border-radius: 14px; color: #fff; background: linear-gradient(135deg, #102A54 0%, #1E4B9E 100%); }
+  .court-head__name { font-size: 24px; font-weight: 700; }
+  .badge { display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 999px; font-size: 12px; background: #DCFCE7; color: #166534; font-weight: 600; }
+  .badge--block { background: #FEE2E2; color: #991B1B; }
+  .court-head__rule { margin-top: 10px; font-size: 12px; opacity: 0.92; }
+  .section { margin-top: 14px; padding: 14px; }
+  .section__title { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+  .stepper { display: flex; align-items: center; justify-content: center; gap: 24px; }
+  .stepper__btn { width: 42px; height: 42px; font-size: 24px; }
+  .stepper__value { min-width: 70px; text-align: center; font-size: 26px; font-weight: 700; color: var(--primary); }
+  .stepper__value small { font-size: 13px; font-weight: 400; }
+  .quick-row { display: flex; gap: 8px; margin-top: 12px; }
+  .quick-row > * { flex: 1; height: 34px; background: #F1F5F9; border: none; font-size: 13px; }
+  .quick-row > .quick-chip--active { background: var(--primary); color: #fff; font-weight: 600; }
+  .amount { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--primary); color: #fff; }
+  .amount__row { display: flex; align-items: center; justify-content: space-between; font-size: 14px; }
+  .amount__num { font-size: 28px; font-weight: 700; }
+  .amount__formula { margin-top: 6px; font-size: 11px; opacity: 0.85; }
+  .qr-box {
+    width: 160px; height: 160px; margin: 4px auto 0; display: flex; align-items: center;
+    justify-content: center; text-align: center; padding: 12px; border: 2px dashed var(--gray);
+    border-radius: 12px; background: #F8FAFC; color: var(--sub); font-size: 13px; line-height: 1.5;
+  }
+  .qr-tip { margin-top: 10px; text-align: center; color: var(--red); font-size: 12px; font-weight: 600; }
+  .qr-sub { margin-top: 6px; text-align: center; color: var(--sub); font-size: 11px; }
+  .proof-actions { display: flex; gap: 8px; }
+  .proof-actions > * { flex: 1; height: 40px; font-size: 13px; }
+  .proof-preview { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px; border-radius: 10px; background: #F0FDF4; border: 1px solid #BBF7D0; }
+  .proof-preview img { width: 54px; height: 54px; border-radius: 6px; object-fit: contain; background: #fff; }
+  .proof-preview__txt { font-size: 12px; color: #166534; line-height: 1.5; }
+  .countdown {
+    padding: 24px 12px; border-radius: 16px; text-align: center; color: #fff;
+    background: linear-gradient(135deg, #102A54 0%, #1E4B9E 100%);
+  }
+  .countdown--warning { background: linear-gradient(135deg, #B45309 0%, #F59E0B 100%); }
+  .countdown--expired { background: linear-gradient(135deg, #991B1B 0%, #DC2626 100%); }
+  .countdown__label { font-size: 12px; opacity: 0.9; }
+  .countdown__clock { margin-top: 8px; font-size: 42px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 2px; }
+  .countdown__hint { margin-top: 8px; font-size: 12px; opacity: 0.95; }
+  .kv { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 12px; color: var(--sub); word-break: break-all; }
+  .kv strong { color: var(--text); font-weight: 500; text-align: right; }
+  .kv--warn { color: #B45309; }
+  .order-card { padding: 14px; margin-top: 10px; }
+  .order-card__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .order-card__court { font-size: 16px; font-weight: 700; }
+  .order-card__actions { display: flex; gap: 8px; margin-top: 12px; }
+  .order-card__actions > * { flex: 1; height: 34px; font-size: 12px; }
+  .empty { padding: 32px 16px; text-align: center; color: var(--sub); font-size: 13px; }
+  .role-bar { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; margin-top: 12px; border: 1px dashed var(--orange); }
+  .role-bar__title { font-size: 13px; font-weight: 600; color: #92400E; }
+  .role-bar__desc { margin-top: 2px; font-size: 11px; color: #B45309; }
+  .role-bar button { height: 32px; padding: 0 12px; background: var(--orange); color: #fff; border: none; font-size: 12px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .stat-item { padding: 10px 4px; text-align: center; }
+  .stat-item__num { font-size: 22px; font-weight: 700; color: var(--primary); }
+  .stat-item__label { margin-top: 2px; font-size: 11px; color: var(--sub); }
+  .tabs { display: flex; gap: 4px; padding: 4px; margin-top: 14px; border-radius: 10px; background: #E2E8F0; }
+  .tabs > * { flex: 1; height: 32px; border: none; border-radius: 8px; background: transparent; font-size: 12px; color: #475569; }
+  .tabs > .tabs__active { background: var(--primary); color: #fff; font-weight: 600; }
+  .admin-court { padding: 14px; margin-top: 10px; }
+  .admin-court__detail { margin: 8px 0; padding: 8px 10px; border-radius: 8px; background: #F8FAFC; }
+  .admin-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .admin-actions > * { flex: 1; min-width: 90px; height: 34px; font-size: 12px; }
+  .log-card { padding: 12px 14px; margin-top: 10px; font-size: 12px; }
+  .log-card__head { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; margin-bottom: 4px; }
+  .log-card__time { font-size: 11px; color: var(--gray); font-weight: 400; }
+  .log-card__line { margin-top: 4px; color: var(--sub); }
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.55); z-index: 50;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal { width: 100%; max-width: 380px; max-height: 82vh; overflow-y: auto; padding: 20px; border-radius: 16px; background: #fff; }
+  .modal__title { font-size: 17px; font-weight: 600; margin-bottom: 12px; }
+  .modal__content { font-size: 14px; color: #475569; line-height: 1.6; white-space: pre-wrap; }
+  .modal__input { width: 100%; height: 40px; margin-top: 12px; padding: 0 10px; border: 1px solid #CBD5E1; border-radius: 8px; font: inherit; font-size: 14px; }
+  .modal__img { width: 100%; max-height: 260px; object-fit: contain; border-radius: 10px; background: #F1F5F9; margin-top: 8px; }
+  .modal__actions { display: flex; gap: 10px; margin-top: 18px; }
+  .modal__actions > * { flex: 1; height: 40px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="demo-banner">
+    <span class="demo-banner__tag">演示模式</span>
+    <span>前端模拟数据 · 非真实云计时 · 非支付核验 · 请勿实际付款</span>
+  </div>
+  <div id="view"></div>
+  <nav id="tabbar" class="tabbar"></nav>
+</div>
+<div id="modal" class="modal-mask hidden"></div>
+
+<script>
+/* =========================================================
+   球时 · 单文件 HTML 演示版
+   业务口径与 qiushi/miniprogram/utils/demo-store.js 完全一致：
+   30元/人/次、整片场地一单共享180分钟、剩余15分钟橙色提醒、
+   超时不自动释放场地、用户自助申报 unverified/self、管理操作留痕。
+   ========================================================= */
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'qiushi_html_demo_v1';
+  const COURTS = [
+    { courtId: 'court_A', name: 'A场地' },
+    { courtId: 'court_B', name: 'B场地' },
+    { courtId: 'court_C', name: 'C场地' },
+    { courtId: 'court_D', name: 'D场地' }
+  ];
+  const PRESET_OFFSETS = {
+    active: (42 * 60 + 24) * 1000,
+    warning: 168 * 60 * 1000,
+    expired: 188 * 60 * 1000
+  };
+  const DEMO_PROOF = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="360" height="200">' +
+    '<rect width="360" height="200" fill="#F8FAFC"/><rect x="10" y="10" width="340" height="180" rx="12" fill="#fff" stroke="#CBD5E1" stroke-width="2"/>' +
+    '<text x="180" y="85" text-anchor="middle" font-size="22" font-family="sans-serif" fill="#92400E">示例付款凭证</text>' +
+    '<text x="180" y="125" text-anchor="middle" font-size="15" font-family="sans-serif" fill="#64748B">仅用于演示，非真实付款截图</text></svg>'
+  );
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function formatDuration(ms) {
+    const total = Math.ceil(Math.abs(ms) / 1000);
+    return pad(Math.floor(total / 3600)) + ':' + pad(Math.floor((total % 3600) / 60)) + ':' + pad(total % 60);
+  }
+  function formatTime(ts) {
+    if (!ts) return '--';
+    const d = new Date(ts);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function createDemoOrder(courtId, preset, now, settings) {
+    const userCount = 4;
+    const usedMs = PRESET_OFFSETS[preset] || PRESET_OFFSETS.active;
+    const startTime = now - usedMs;
+    return {
+      _id: 'DEMO_ORD_' + courtId, orderNo: 'DEMO-' + courtId.toUpperCase() + '-' + String(startTime),
+      courtId, userId: 'demo_user', userCount, unitPrice: settings.unitPrice,
+      totalAmount: userCount * settings.unitPrice, duration: settings.durationSeconds,
+      status: 'active', startTime, endTime: startTime + settings.durationSeconds * 1000,
+      createTime: startTime, finishTime: null, paymentRecordId: 'DEMO_PAY_' + courtId,
+      proofData: '', verificationStatus: 'unverified', verifyMode: 'self'
+    };
+  }
+  function buildInitialState() {
+    const now = Date.now();
+    const settings = { unitPrice: 30, durationSeconds: 10800, warningSeconds: 900 };
+    const state = {
+      version: 1, isDemo: true, serverTimeOffset: 0, settings,
+      courts: COURTS.map(c => ({ courtId: c.courtId, name: c.name, enabled: true, maintenance: false, currentOrderId: null })),
+      orders: [], adminLogs: []
+    };
+    const presets = { court_A: 'active', court_B: 'warning', court_C: 'expired', court_D: 'available' };
+    COURTS.forEach(c => {
+      if (presets[c.courtId] !== 'available') {
+        const order = createDemoOrder(c.courtId, presets[c.courtId], now, settings);
+        state.orders.push(order);
+        state.courts.find(x => x.courtId === c.courtId).currentOrderId = order._id;
+      }
+    });
+    return state;
+  }
+  let S;
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.version === 1) {
+          if (!Array.isArray(parsed.adminLogs)) parsed.adminLogs = [];
+          return parsed;
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); }
+    catch (e) { toast('本地存储已满，请使用示例凭证'); }
+  }
+  S = loadState() || buildInitialState();
+  saveState();
+
+  function getServerNow() { return Date.now() + (S.serverTimeOffset || 0); }
+  function getOrderById(id) { return S.orders.find(o => o._id === id) || null; }
+  function getDemoOrderByCourt(courtId) {
+    const c = S.courts.find(x => x.courtId === courtId);
+    return c ? getOrderById(c.currentOrderId) : null;
+  }
+  function computeCourtView(court, order, now, settings) {
+    const base = { courtId: court.courtId, name: court.name, maintenance: !!court.maintenance, userCount: 0, orderNo: '', remainingSeconds: 0 };
+    if (!court.enabled || court.maintenance) {
+      return Object.assign(base, { status: 'disabled', statusText: '暂停开放', timeText: '--:--:--', hintText: '管理员已暂停该场地' });
+    }
+    if (!order || order.status !== 'active') {
+      return Object.assign(base, { status: 'available', statusText: '空闲', timeText: '可使用', hintText: '扫码付款后自助开场' });
+    }
+    const remainingMs = order.endTime - now;
+    const shared = Object.assign(base, { userCount: order.userCount, orderNo: order.orderNo, remainingSeconds: Math.ceil(remainingMs / 1000) });
+    if (remainingMs > settings.warningSeconds * 1000) {
+      return Object.assign(shared, { status: 'active', statusText: '使用中', timeText: formatDuration(remainingMs), hintText: order.userCount + '人 · 共享3小时 · 自助申报' });
+    }
+    if (remainingMs > 0) {
+      return Object.assign(shared, { status: 'warning', statusText: '即将到期', timeText: formatDuration(remainingMs), hintText: order.userCount + '人 · 剩余不足15分钟' });
+    }
+    return Object.assign(shared, { status: 'expired', statusText: '已超时', timeText: '已超时 ' + formatDuration(remainingMs), hintText: order.userCount + '人 · 等待用户离场或管理员释放' });
+  }
+  function getCourtStatus() {
+    const now = getServerNow();
+    return {
+      serverNow: now,
+      courts: S.courts.map(c => computeCourtView(c, getOrderById(c.currentOrderId), now, S.settings))
+    };
+  }
+  function isAbnormalOrder(order, now) {
+    if (!order) return false;
+    if (order.status === 'active' && order.endTime <= now) return true;
+    if (order.status === 'cancelled' && order.releaseReason) return true;
+    return false;
+  }
+  function getMyOrders() {
+    const now = getServerNow();
+    return S.orders.slice().sort((a, b) => b.createTime - a.createTime).map(o => {
+      let displayStatus = o.status;
+      if (o.status === 'active' && o.endTime <= now) displayStatus = 'expired';
+      const statusText = { active: '使用中', expired: '已超时', completed: '已结束', cancelled: '异常释放', pending_payment: '待付款' }[displayStatus] || displayStatus;
+      return Object.assign({}, o, { displayStatus, statusText, abnormal: isAbnormalOrder(o, now) });
+    });
+  }
+  function appendAdminLog(action, target, reason, now) {
+    S.adminLogs.unshift({ _id: 'LOG_' + now + '_' + Math.random().toString(36).slice(2, 6), action, target, reason: reason || '', operator: '演示管理员', operateTime: now });
+  }
+
+  function createUserOrder(params) {
+    const { courtId, userCount, proofData } = params || {};
+    const court = S.courts.find(c => c.courtId === courtId);
+    if (!court) return { ok: false, message: '未找到该场地' };
+    if (!court.enabled || court.maintenance) return { ok: false, message: '该场地已暂停开放，不能开场' };
+    const active = S.orders.find(o => o.courtId === courtId && o.status === 'active');
+    if (active || court.currentOrderId) return { ok: false, message: '该场地已有有效订单，不能重复开场' };
+    const count = Number(userCount);
+    if (!Number.isInteger(count) || count < 1 || count > 20) return { ok: false, message: '使用人数须为 1~20 之间的整数' };
+    if (!proofData) return { ok: false, message: '请先上传付款截图凭证' };
+    const now = getServerNow();
+    const { unitPrice, durationSeconds } = S.settings;
+    const order = {
+      _id: 'DEMO_ORD_' + courtId + '_' + now, orderNo: 'DEMO-QS' + String(now) + '-' + courtId.toUpperCase(),
+      courtId, userId: 'demo_user', userCount: count, unitPrice, totalAmount: count * unitPrice,
+      duration: durationSeconds, status: 'active', startTime: now, endTime: now + durationSeconds * 1000,
+      createTime: now, finishTime: null, paymentRecordId: 'DEMO_PAY_' + now, proofData,
+      verificationStatus: 'unverified', verifyMode: 'self'
+    };
+    S.orders.push(order);
+    court.currentOrderId = order._id;
+    saveState();
+    return { ok: true, order };
+  }
+  function finishOrder(orderId) {
+    const order = getOrderById(orderId);
+    if (!order) return { ok: false, message: '未找到该订单' };
+    if (order.status !== 'active') return { ok: false, message: '该订单已结束，无需重复操作' };
+    order.status = 'completed';
+    order.finishTime = getServerNow();
+    const court = S.courts.find(c => c.courtId === order.courtId);
+    if (court && court.currentOrderId === order._id) court.currentOrderId = null;
+    saveState();
+    return { ok: true, order };
+  }
+  function setDemoCourtState(courtId, preset) {
+    const court = S.courts.find(c => c.courtId === courtId);
+    if (!court || !['available', 'active', 'warning', 'expired', 'disabled'].includes(preset)) return;
+    S.orders = S.orders.filter(o => o.courtId !== courtId);
+    court.currentOrderId = null;
+    court.enabled = preset !== 'disabled';
+    court.maintenance = preset === 'disabled';
+    if (PRESET_OFFSETS[preset]) {
+      const order = createDemoOrder(courtId, preset, getServerNow(), S.settings);
+      S.orders.push(order);
+      court.currentOrderId = order._id;
+    }
+    saveState();
+  }
+  function resetDemo() { S = buildInitialState(); saveState(); }
+  function adminReleaseCourt(courtId, reason, isAdmin) {
+    if (!isAdmin) return { ok: false, message: '无权执行管理操作（正式版由云函数校验管理员身份）' };
+    const court = S.courts.find(c => c.courtId === courtId);
+    const order = court && S.orders.find(o => o._id === court.currentOrderId && o.status === 'active');
+    if (!order) return { ok: false, message: '该场地当前没有进行中的订单，无需释放' };
+    const now = getServerNow();
+    order.status = 'cancelled';
+    order.finishTime = now;
+    order.releaseReason = reason || '管理员处理异常占用';
+    order.releasedBy = '演示管理员';
+    court.currentOrderId = null;
+    appendAdminLog('手动释放场地', court.name, order.releaseReason, now);
+    saveState();
+    return { ok: true, order };
+  }
+  function adminSetCourtStatus(courtId, maintenance, reason, isAdmin) {
+    if (!isAdmin) return { ok: false, message: '无权执行管理操作（正式版由云函数校验管理员身份）' };
+    const court = S.courts.find(c => c.courtId === courtId);
+    if (!court) return { ok: false, message: '未找到该场地' };
+    if (!!court.maintenance === !!maintenance) return { ok: false, message: maintenance ? '该场地已是暂停开放状态' : '该场地已处于开放状态' };
+    const now = getServerNow();
+    court.maintenance = !!maintenance;
+    court.enabled = !maintenance;
+    appendAdminLog(maintenance ? '暂停场地开放' : '恢复场地开放', court.name, reason || '', now);
+    saveState();
+    return { ok: true, court };
+  }
+  function getAdminOverview() {
+    const now = getServerNow();
+    const status = getCourtStatus();
+    const courts = status.courts.map(c => {
+      const order = getOrderById(c.currentOrderId);
+      return Object.assign({}, c, { currentOrder: order ? Object.assign({}, order) : null, abnormal: isAbnormalOrder(order, now) });
+    });
+    const orders = getMyOrders().map(o => Object.assign({}, o, {
+      courtName: (S.courts.find(c => c.courtId === o.courtId) || {}).name || o.courtId
+    }));
+    const stats = {
+      courtTotal: courts.length,
+      available: courts.filter(c => c.status === 'available').length,
+      active: courts.filter(c => c.status === 'active').length,
+      warning: courts.filter(c => c.status === 'warning').length,
+      expired: courts.filter(c => c.status === 'expired').length,
+      disabled: courts.filter(c => c.status === 'disabled').length,
+      abnormalCount: orders.filter(o => o.abnormal).length,
+      orderTotal: orders.length
+    };
+    return { courts, orders, abnormalOrders: orders.filter(o => o.abnormal), logs: S.adminLogs.slice(), stats };
+  }
+
+  /* ---------------- UI ---------------- */
+  const UI = {
+    view: 'home', courtId: '', orderId: '', adminTab: 'courts', isAdmin: true,
+    count: 2, proofData: '', proofLabel: '', demoCourtId: 'court_A', showDemoPanel: true,
+    lastSig: ''
+  };
+
+  function showToast(msg) { alert(msg); }
+  function showModal(opts) {
+    const mask = document.getElementById('modal');
+    const editable = !!opts.editable;
+    mask.innerHTML =
+      '<div class="modal" onclick="event.stopPropagation()">' +
+      '<div class="modal__title">' + esc(opts.title || '') + '</div>' +
+      '<div class="modal__content">' + esc(opts.content || '') + '</div>' +
+      (editable ? '<input id="modal-input" class="modal__input" placeholder="' + esc(opts.placeholder || '') + '" />' : '') +
+      '<div class="modal__actions">' +
+      (opts.showCancel === false ? '' : '<button class="btn" onclick="API.modalClose(false)">取消</button>') +
+      '<button class="btn btn-primary" onclick="API.modalConfirm()">' + esc(opts.confirmText || '确定') + '</button>' +
+      '</div></div>';
+    mask.classList.remove('hidden');
+    UI._modalHandler = opts.onConfirm || null;
+    UI._modalEditable = editable;
+    if (editable) setTimeout(() => { const el = document.getElementById('modal-input'); if (el) el.focus(); }, 30);
+  }
+  function modalClose() {
+    document.getElementById('modal').classList.add('hidden');
+    UI._modalHandler = null;
+  }
+  function modalConfirm() {
+    const value = UI._modalEditable ? ((document.getElementById('modal-input') || {}).value || '') : '';
+    const handler = UI._modalHandler;
+    modalClose();
+    if (handler) handler(value);
+  }
+  function showProofModal(title, proofData, emptyText) {
+    const mask = document.getElementById('modal');
+    mask.innerHTML =
+      '<div class="modal" onclick="event.stopPropagation()">' +
+      '<div class="modal__title">' + esc(title) + '</div>' +
+      (proofData ? '<img class="modal__img" src="' + esc(proofData) + '" alt="付款凭证" />' +
+        '<div class="modal__content" style="font-size:12px;margin-top:10px">用户上传的付款截图（演示模式仅本地展示）。核验状态：用户自主申报，未通过支付平台自动核验。</div>'
+        : '<div class="modal__content">' + esc(emptyText) + '</div>') +
+      '<div class="modal__actions"><button class="btn btn-primary" onclick="API.modalClose()">关闭</button></div></div>';
+    mask.classList.remove('hidden');
+    UI._modalHandler = null;
+  }
+  document.getElementById('modal').addEventListener('click', modalClose);
+
+  function nav(view) { UI.view = view; render(); window.scrollTo(0, 0); }
+  function openBooking(courtId) {
+    const court = getCourtStatus().courts.find(c => c.courtId === courtId);
+    if (!court) { showToast('未找到该场地'); return; }
+    UI.courtId = courtId;
+    UI.count = 2; UI.proofData = ''; UI.proofLabel = '';
+    UI.view = 'booking'; render(); window.scrollTo(0, 0);
+  }
+  function openTimer(orderId) {
+    UI.orderId = orderId; UI.view = 'timer'; render(); window.scrollTo(0, 0);
+  }
+
+  function renderHome() {
+    const status = getCourtStatus();
+    const idleCount = status.courts.filter(c => c.status === 'available').length;
+    const cards = status.courts.map(c =>
+      '<div class="card court-card court-card--' + c.status + '" onclick="API.openBooking(\'' + c.courtId + '\')">' +
+      '<div class="court-card__head"><span class="court-card__name">' + esc(c.name) + '</span>' +
+      '<span class="tag tag--' + c.status + '" data-status-for="' + c.courtId + '">' + esc(c.statusText) + '</span></div>' +
+      '<div class="court-card__time" data-time-for="' + c.courtId + '">' + esc(c.timeText) + '</div>' +
+      '<div class="court-card__hint">' + esc(c.hintText) + '</div></div>'
+    ).join('');
+
+    const chips = COURTS.map(c => '<button class="chip ' + (UI.demoCourtId === c.courtId ? 'chip--active' : '') +
+      '" onclick="API.selectDemoCourt(\'' + c.courtId + '\')">' + esc(c.name) + '</button>').join('');
+    const presets = [
+      ['available', '设为空闲'], ['active', '使用中'], ['warning', '即将到期'],
+      ['expired', '已超时'], ['disabled', '暂停开放']
+    ].map(p => '<button class="preset-btn" onclick="API.setDemoState(\'' + p[0] + '\')">' + p[1] + '</button>').join('');
+    const demoName = (COURTS.find(c => c.courtId === UI.demoCourtId) || {}).name || '';
+
+    return '<div class="page">' +
+      '<div class="hero"><button class="hero__admin" onclick="API.nav(\'admin\')">管理端 ›</button>' +
+      '<div class="hero__title">球时</div><div class="hero__sub">校园匹克球馆 · 自助计时</div>' +
+      '<div class="hero__rule">30元 / 人 / 次 · 每片场地共享 3 小时</div></div>' +
+      '<div class="section-head"><span class="section-head__title">场地状态</span><span class="section-head__meta">空闲 ' + idleCount + ' / ' + status.courts.length + '</span></div>' +
+      '<div class="court-grid">' + cards + '</div>' +
+      '<div class="card legend">' +
+      '<span class="legend__item"><i class="dot dot--green"></i>空闲</span>' +
+      '<span class="legend__item"><i class="dot dot--blue"></i>使用中</span>' +
+      '<span class="legend__item"><i class="dot dot--orange"></i>即将到期</span>' +
+      '<span class="legend__item"><i class="dot dot--red"></i>已超时</span>' +
+      '<span class="legend__item"><i class="dot dot--gray"></i>暂停开放</span></div>' +
+      '<div class="card panel"><div class="panel__head" onclick="API.toggleDemoPanel()">' +
+      '<span>演示控制台（非真实业务）</span><span>' + (UI.showDemoPanel ? '收起 ▲' : '展开 ▼') + '</span></div>' +
+      (UI.showDemoPanel ? '<div class="panel__body"><div class="panel__label">选择场地</div><div class="chip-row">' + chips + '</div>' +
+        '<div class="panel__label">切换 ' + esc(demoName) + ' 状态</div><div class="preset-grid">' + presets +
+        '<button class="preset-btn preset-btn--full btn-dashed" onclick="API.resetDemo()">恢复默认四态</button></div>' +
+        '<div class="panel__note">倒计时按 180 分钟 / 15 分钟阈值实时计算；超时不自动释放场地。</div></div>' : '') +
+      '</div>' +
+      '<div class="actions"><button class="btn-primary" onclick="API.scanSim()">扫码使用</button>' +
+      '<button onclick="API.nav(\'orders\')">我的订单</button></div>' +
+      '<div class="footer-note">付款后请上传凭证并自助确认开场；正式版由云函数按服务器时间计时。</div></div>';
+  }
+
+  function renderBooking() {
+    const court = getCourtStatus().courts.find(c => c.courtId === UI.courtId);
+    if (!court) return '<div class="page"><div class="empty">未识别到有效场地</div></div>';
+    const blocked = court.status !== 'available';
+    const reasons = {
+      active: '该场地正在使用中，不能创建新订单。',
+      warning: '该场地即将到期，尚未释放，不能创建新订单。',
+      expired: '该场地已超时但尚未确认离场，不能创建新订单。',
+      disabled: '该场地已暂停开放，暂不可使用。'
+    };
+    const quick = [2, 4, 6, 8].map(n => '<button class="' + (UI.count === n ? 'quick-chip--active' : '') +
+      '" onclick="API.setCount(' + n + ')">' + n + '人</button>').join('');
+    const submitDisabled = blocked || !UI.proofData;
+
+    return '<div class="page">' +
+      '<div class="topbar"><button class="back-btn" onclick="API.nav(\'home\')">‹ 返回</button><span class="topbar__title">场地使用登记</span></div>' +
+      '<div class="court-head"><div class="court-head__name">' + esc(court.name) + '</div>' +
+      '<span class="badge ' + (blocked ? 'badge--block' : '') + '">' + esc(court.statusText) + '</span>' +
+      '<div class="court-head__rule">30元 / 人 / 次 · 整片场地共享 3 小时</div></div>' +
+      (blocked ? '<div class="card section"><div class="section__title" style="color:#991B1B">当前不可开场</div>' +
+        '<div style="font-size:13px;color:#64748B">' + esc(reasons[court.status] || '当前不可开场。') + '</div></div>' : '') +
+      '<div class="card section"><div class="section__title">① 选择使用人数 <span style="color:#DC2626">*</span></div>' +
+      '<div class="stepper"><button class="stepper__btn" onclick="API.setCount(' + (UI.count - 1) + ')" ' + (UI.count <= 1 ? 'disabled' : '') + '>−</button>' +
+      '<div class="stepper__value">' + UI.count + ' <small>人</small></div>' +
+      '<button class="stepper__btn" onclick="API.setCount(' + (UI.count + 1) + ')" ' + (UI.count >= 20 ? 'disabled' : '') + '>+</button></div>' +
+      '<div class="quick-row">' + quick + '</div>' +
+      '<div class="amount"><div class="amount__row"><span>应付总额</span><span class="amount__num">¥' + (UI.count * 30) + '</span></div>' +
+      '<div class="amount__formula">' + UI.count + ' 人 × 30 元 = ' + (UI.count * 30) + ' 元 · 全队共享 3 小时</div></div></div>' +
+      '<div class="card section"><div class="section__title">② 学校统一收款码（示例占位）</div>' +
+      '<div class="qr-box">学校收款二维码展示位<br/>示例占位 · 非正式收款码</div>' +
+      '<div class="qr-tip">请勿向此占位扫码付款</div>' +
+      '<div class="qr-sub">正式版由管理员在后台配置学校收款二维码</div></div>' +
+      '<div class="card section"><div class="section__title">③ 上传付款截图 <span style="color:#DC2626">*</span></div>' +
+      '<div class="proof-actions">' +
+      '<label class="btn" style="flex:1;height:40px;cursor:pointer">选择付款截图<input type="file" accept="image/*" style="display:none" onchange="API.onProofFile(event)" /></label>' +
+      '<button class="btn btn-dashed" style="flex:1" onclick="API.useDemoProof()">使用示例凭证（仅演示）</button></div>' +
+      (UI.proofData ? '<div class="proof-preview"><img src="' + esc(UI.proofData) + '" alt="凭证" />' +
+        '<div class="proof-preview__txt">' + esc(UI.proofLabel) + '<br/>核验状态：用户自主申报，未通过支付平台自动核验</div></div>' : '') +
+      '</div>' +
+      '<button class="btn btn-primary btn-block ' + (submitDisabled ? 'btn--disabled' : '') + '" ' + (submitDisabled ? 'disabled' : '') +
+      ' onclick="API.submitOrder()">我已付款，开始使用</button>' +
+      '<div class="footer-note">演示数据仅保存在当前浏览器；付款申报不等于支付平台已核验。</div></div>';
+  }
+
+  function countdownLevel(remainingMs) {
+    if (remainingMs <= 0) return 'expired';
+    if (remainingMs <= 15 * 60 * 1000) return 'warning';
+    return 'normal';
+  }
+  function renderTimer() {
+    const order = getOrderById(UI.orderId);
+    if (!order) return '<div class="page"><div class="topbar"><button class="back-btn" onclick="API.nav(\'orders\')">‹ 返回</button></div><div class="card empty">未找到该订单</div></div>';
+    const court = (S.courts.find(c => c.courtId === order.courtId) || {}).name || order.courtId;
+    const remainingMs = order.endTime - getServerNow();
+    const level = countdownLevel(remainingMs);
+    const label = level === 'expired' ? '已超时' : level === 'warning' ? '即将到期' : '剩余时间';
+    const clockText = remainingMs <= 0 ? '已超时 ' + formatDuration(remainingMs) : formatDuration(remainingMs);
+
+    return '<div class="page">' +
+      '<div class="topbar"><button class="back-btn" onclick="API.nav(\'home\')">‹ 返回首页</button><span class="topbar__title">使用中</span></div>' +
+      '<div class="countdown countdown--' + level + '" id="timer-box"><div class="countdown__label">' + label + '</div>' +
+      '<div class="countdown__clock" id="timer-clock">' + esc(clockText) + '</div>' +
+      '<div class="countdown__hint">' + (level === 'expired' ? '超过3小时，等待离场或管理员释放' : level === 'warning' ? '剩余不足15分钟，请准备离场' : esc(court) + ' · 共享3小时倒计时') + '</div></div>' +
+      '<div class="card section"><div class="section__title">订单信息</div>' +
+      '<div class="kv"><span>场地</span><strong>' + esc(court) + '</strong></div>' +
+      '<div class="kv"><span>订单编号</span><strong>' + esc(order.orderNo) + '</strong></div>' +
+      '<div class="kv"><span>使用人数</span><strong>' + order.userCount + ' 人</strong></div>' +
+      '<div class="kv"><span>应付金额</span><strong>¥' + order.totalAmount + '</strong></div>' +
+      '<div class="kv"><span>开始时间</span><strong>' + formatTime(order.startTime) + '</strong></div>' +
+      '<div class="kv"><span>预计结束</span><strong>' + formatTime(order.endTime) + '</strong></div>' +
+      '<div class="kv kv--warn"><span>核验状态</span><strong>用户自主申报，未通过支付平台自动核验</strong></div></div>' +
+      (order.status === 'active' ? '<button class="btn btn-primary btn-block" style="margin-top:16px" onclick="API.finish()">结束使用</button>' +
+        '<div class="footer-note">确认实际离场后再结束，结束后场地恢复空闲。</div>'
+        : '<div class="card empty">该订单已结束（' + formatTime(order.finishTime) + '），场地已释放。</div>') +
+      '</div>';
+  }
+
+  function renderOrders() {
+    const list = getMyOrders();
+    const items = list.length === 0 ? '<div class="card empty">暂无订单记录</div>' : list.map(o =>
+      '<div class="card order-card"><div class="order-card__head"><span class="order-card__court">' + esc((S.courts.find(c => c.courtId === o.courtId) || {}).name || o.courtId) + '</span>' +
+      '<span class="tag tag--' + o.displayStatus + '">' + esc(o.statusText) + '</span></div>' +
+      '<div class="kv"><span>订单编号</span><strong>' + esc(o.orderNo) + '</strong></div>' +
+      '<div class="kv"><span>人数 / 金额</span><strong>' + o.userCount + ' 人 · ¥' + o.totalAmount + '</strong></div>' +
+      '<div class="kv"><span>开始 / 结束</span><strong>' + formatTime(o.startTime) + ' → ' + formatTime(o.endTime) + '</strong></div>' +
+      '<div class="order-card__actions">' +
+      '<button onclick="API.orderDetail(\'' + esc(o._id) + '\')">订单详情</button>' +
+      (o.status === 'active' ? '<button class="btn-primary" onclick="API.openTimer(\'' + esc(o._id) + '\')">查看计时</button>' : '') +
+      '</div></div>'
+    ).join('');
+    return '<div class="page"><div class="section-head"><span class="section-head__title">我的订单</span><span class="section-head__meta">共 ' + list.length + ' 笔</span></div>' +
+      items + '<div class="footer-note">正式版仅查询当前用户 OpenID 名下的订单。</div></div>';
+  }
+
+  function renderAdmin() {
+    const ov = getAdminOverview();
+    const stats = ov.stats;
+    const statItems = [
+      ['全部场地', stats.courtTotal, ''], ['使用中', stats.active, 'color:#1D4ED8'], ['即将到期', stats.warning, 'color:#D97706'],
+      ['已超时', stats.expired, 'color:#DC2626'], ['暂停开放', stats.disabled, 'color:#64748B'], ['异常订单', stats.abnormalCount, 'color:#DC2626']
+    ].map(x => '<div class="card stat-item"><div class="stat-item__num" style="' + x[2] + '">' + x[1] + '</div><div class="stat-item__label">' + x[0] + '</div></div>').join('');
+    const tabs = [['courts', '场地管理'], ['orders', '全部订单'], ['abnormal', '异常订单(' + stats.abnormalCount + ')'], ['logs', '操作日志']]
+      .map(t => '<button class="' + (UI.adminTab === t[0] ? 'tabs__active' : '') + '" onclick="API.adminTab(\'' + t[0] + '\')">' + t[1] + '</button>').join('');
+
+    let body = '';
+    if (UI.adminTab === 'courts') {
+      body = ov.courts.map(c => {
+        const o = c.currentOrder;
+        return '<div class="card admin-court"><div class="order-card__head"><span class="order-card__court">' + esc(c.name) + '</span>' +
+          '<span class="tag tag--' + c.status + '">' + esc(c.statusText) + '</span></div>' +
+          '<div class="kv"><span>状态</span><strong>' + esc(c.timeText) + '</strong></div>' +
+          (o ? '<div class="admin-court__detail">' +
+            '<div class="kv"><span>订单号</span><strong>' + esc(o.orderNo) + '</strong></div>' +
+            '<div class="kv"><span>人数 / 申报金额</span><strong>' + o.userCount + ' 人 · ¥' + o.totalAmount + '</strong></div>' +
+            '<div class="kv"><span>创建时间</span><strong>' + formatTime(o.createTime) + '</strong></div>' +
+            '<div class="kv"><span>凭证</span><strong>' + (o.proofData ? '已上传（本地演示）' : '初始化演示数据 · 无凭证') + '</strong></div>' +
+            '<div class="kv kv--warn"><span>核验</span><strong>用户自主申报，未通过支付平台自动核验</strong></div></div>'
+            : '<div class="kv"><span>进行中订单</span><strong>无</strong></div>') +
+          '<div class="admin-actions">' +
+          '<button onclick="API.viewCourtProof(\'' + c.courtId + '\')">查看凭证</button>' +
+          (o ? '<button class="btn-danger" onclick="API.releaseCourt(\'' + c.courtId + '\',\'' + esc(c.name) + '\')">异常释放</button>' : '') +
+          '<button class="' + (c.maintenance ? 'btn-primary' : '') + '" onclick="API.toggleMaintenance(\'' + c.courtId + '\',\'' + esc(c.name) + '\',' + (!!c.maintenance) + ')">' + (c.maintenance ? '恢复开放' : '暂停开放') + '</button>' +
+          '</div></div>';
+      }).join('');
+    } else {
+      const list = UI.adminTab === 'abnormal' ? ov.abnormalOrders : ov.orders;
+      body = list.length === 0 ? '<div class="card empty">暂无' + (UI.adminTab === 'abnormal' ? '异常' : '') + '订单</div>'
+        : list.map(o => '<div class="card admin-court"><div class="order-card__head"><span class="order-card__court">' + esc(o.courtName) + '</span>' +
+          '<span class="tag tag--' + o.displayStatus + '">' + esc(o.statusText) + '</span></div>' +
+          '<div class="kv"><span>订单号</span><strong>' + esc(o.orderNo) + '</strong></div>' +
+          '<div class="kv"><span>人数 / 申报金额</span><strong>' + o.userCount + ' 人 · ¥' + o.totalAmount + '</strong></div>' +
+          '<div class="kv"><span>创建时间</span><strong>' + formatTime(o.createTime) + '</strong></div>' +
+          (o.releaseReason ? '<div class="kv kv--warn"><span>释放原因</span><strong>' + esc(o.releaseReason) + '</strong></div>' : '') +
+          '<div class="kv kv--warn"><span>核验</span><strong>未通过支付平台自动核验</strong></div>' +
+          '<div class="admin-actions"><button onclick="API.viewOrderProof(\'' + esc(o._id) + '\')">查看凭证</button>' +
+          (o.displayStatus === 'expired' ? '<button class="btn-danger" onclick="API.releaseCourt(\'' + o.courtId + '\',\'' + esc(o.courtName) + '\')">异常释放场地</button>' : '') +
+          '</div></div>').join('');
+    }
+    if (UI.adminTab === 'logs') {
+      body = ov.logs.length === 0 ? '<div class="card empty">暂无管理操作记录</div>'
+        : ov.logs.map(l => '<div class="card log-card"><div class="log-card__head"><span>' + esc(l.action) + ' · ' + esc(l.target) + '</span><span class="log-card__time">' + formatTime(l.operateTime) + '</span></div>' +
+          '<div class="log-card__line">操作人：' + esc(l.operator) + '（演示）</div>' +
+          (l.reason ? '<div class="log-card__line">备注：' + esc(l.reason) + '</div>' : '') + '</div>').join('');
+    }
+
+    return '<div class="page">' +
+      '<div class="topbar"><button class="back-btn" onclick="API.nav(\'home\')">‹ 返回首页</button><span class="topbar__title">管理端</span></div>' +
+      '<div class="role-bar"><div><div class="role-bar__title">当前视角：' + (UI.isAdmin ? '管理员（演示）' : '普通用户') + '</div>' +
+      '<div class="role-bar__desc">' + (UI.isAdmin ? '可演示释放/暂停操作' : '所有管理操作被禁用') + '</div></div>' +
+      '<button onclick="API.toggleRole()">' + (UI.isAdmin ? '切为普通用户' : '切为管理员') + '</button></div>' +
+      '<div class="stat-grid">' + statItems + '</div>' +
+      '<div class="tabs">' + tabs + '</div>' + body +
+      '<div class="footer-note">正式版所有管理操作必须在云函数内校验 ADMIN_OPENIDS 并写入 admin_logs。</div></div>';
+  }
+
+  function renderTabbar() {
+    if (['booking', 'timer'].includes(UI.view)) { document.getElementById('tabbar').innerHTML = ''; return; }
+    const items = [['home', '⌂', '首页'], ['orders', '▤', '我的订单'], ['admin', '⚙', '管理端']];
+    document.getElementById('tabbar').innerHTML = items.map(t =>
+      '<button class="tabbar__item ' + (UI.view === t[0] ? 'tabbar__item--active' : '') + '" onclick="API.nav(\'' + t[0] + '\')">' +
+      '<span class="tabbar__icon">' + t[1] + '</span><span>' + t[2] + '</span></button>').join('');
+  }
+  function signature() {
+    return getCourtStatus().courts.map(c => c.status + ':' + c.timeText).join('|') + '#' +
+      (UI.view === 'timer' && getOrderById(UI.orderId) ? formatDuration(getOrderById(UI.orderId).endTime - getServerNow()) : '');
+  }
+  function render() {
+    const map = { home: renderHome, booking: renderBooking, timer: renderTimer, orders: renderOrders, admin: renderAdmin };
+    document.getElementById('view').innerHTML = (map[UI.view] || renderHome)();
+    renderTabbar();
+    UI.lastSig = signature();
+  }
+  function tick() {
+    const sig = signature();
+    if (sig === UI.lastSig) return;
+    // 计时页只差秒数：局部刷新，不重建 DOM
+    const curOrder = UI.view === 'timer' ? getOrderById(UI.orderId) : null;
+    const clock = document.getElementById('timer-clock');
+    if (clock && curOrder) {
+      const remainingMs = curOrder.endTime - getServerNow();
+      const level = countdownLevel(remainingMs);
+      clock.textContent = remainingMs <= 0 ? '已超时 ' + formatDuration(remainingMs) : formatDuration(remainingMs);
+      const box = document.getElementById('timer-box');
+      box.className = 'countdown countdown--' + level;
+      UI.lastSig = sig;
+      return;
+    }
+    render();
+  }
+
+  /* ---------------- 交互 API ---------------- */
+  const API = {
+    nav, openBooking, openTimer, modalClose, modalConfirm,
+    selectDemoCourt(id) { UI.demoCourtId = id; render(); },
+    toggleDemoPanel() { UI.showDemoPanel = !UI.showDemoPanel; render(); },
+    setDemoState(preset) { setDemoCourtState(UI.demoCourtId, preset); render(); },
+    resetDemo() { resetDemo(); render(); },
+    scanSim() {
+      showModal({
+        title: '演示扫码识别场地',
+        content: '实际使用时，每片场地贴一张带 scene=court_X 的小程序码。\n演示模式请选择要模拟扫描的场地：',
+        confirmText: '关闭', showCancel: false
+      });
+      // 追加场地选择按钮
+      const actions = document.querySelector('#modal .modal__actions');
+      COURTS.forEach(c => {
+        const b = document.createElement('button');
+        b.className = 'btn'; b.textContent = c.name;
+        b.onclick = () => { modalClose(); openBooking(c.courtId); };
+        actions.appendChild(b);
+      });
+    },
+    setCount(n) { UI.count = Math.max(1, Math.min(20, n)); renderBookingOnly(); },
+    useDemoProof() { UI.proofData = DEMO_PROOF; UI.proofLabel = '示例凭证（仅演示，非正式付款凭证）'; renderBookingOnly(); },
+    onProofFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, 600 / img.width);
+          const cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * scale); cv.height = Math.round(img.height * scale);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          UI.proofData = cv.toDataURL('image/jpeg', 0.7);
+          UI.proofLabel = '已选择付款截图（仅本地演示）';
+          renderBookingOnly();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    },
+    submitOrder() {
+      if (!UI.proofData) return;
+      showModal({
+        title: '请确认付款',
+        content: '请确认你已经完成付款，开始使用后将立即计算3小时。',
+        confirmText: '确认开始',
+        onConfirm: () => {
+          const res = createUserOrder({ courtId: UI.courtId, userCount: UI.count, proofData: UI.proofData });
+          if (!res.ok) { showModal({ title: '开场失败', content: res.message, showCancel: false }); return; }
+          showModal({
+            title: '演示订单已创建', showCancel: false, confirmText: '查看计时',
+            content: '订单号：' + res.order.orderNo + '\n人数：' + res.order.userCount + ' 人 · 申报金额 ¥' + res.order.totalAmount +
+              '\n计时：3小时（演示数据，未核验付款）',
+            onConfirm: () => openTimer(res.order._id)
+          });
+        }
+      });
+    },
+    finish() {
+      showModal({
+        title: '结束使用',
+        content: '确认已经离开该场地吗？',
+        confirmText: '确认离场',
+        onConfirm: () => {
+          const res = finishOrder(UI.orderId);
+          if (!res.ok) showToast(res.message);
+          render();
+        }
+      });
+    },
+    orderDetail(id) {
+      const o = getOrderById(id);
+      if (!o) return;
+      showModal({
+        title: '订单详情', showCancel: false, confirmText: '关闭',
+        content: '订单号：' + o.orderNo + '\n场地：' + ((S.courts.find(c => c.courtId === o.courtId) || {}).name || o.courtId) +
+          '\n人数：' + o.userCount + ' 人\n申报金额：¥' + o.totalAmount + '（' + o.userCount + '×30）' +
+          '\n开始：' + formatTime(o.startTime) + '\n预计结束：' + formatTime(o.endTime) +
+          '\n核验状态：用户自主申报，未通过支付平台自动核验' + (o.releaseReason ? '\n释放原因：' + o.releaseReason : '') +
+          '\n（以上为演示数据，非真实订单）'
+      });
+    },
+    toggleRole() { UI.isAdmin = !UI.isAdmin; render(); },
+    adminTab(tab) { UI.adminTab = tab; render(); },
+    requireAdmin() {
+      if (UI.isAdmin) return true;
+      showModal({ title: '无管理权限', content: '普通用户不能执行管理操作。正式版由云函数校验管理员身份，前端按钮无效。', showCancel: false });
+      return false;
+    },
+    releaseCourt(courtId, courtName) {
+      if (!this.requireAdmin()) return;
+      showModal({
+        title: '手动释放 ' + courtName,
+        content: '请确认该场地确实无人使用，并填写释放原因。释放后订单标记为「异常释放」，场地恢复空闲。',
+        editable: true, placeholder: '例如：已超时且联系不到用户', confirmText: '确认释放',
+        onConfirm: value => {
+          const res = adminReleaseCourt(courtId, (value || '').trim() || '管理员处理异常占用', UI.isAdmin);
+          if (!res.ok) showToast(res.message);
+          render();
+        }
+      });
+    },
+    toggleMaintenance(courtId, courtName, maintenance) {
+      if (!this.requireAdmin()) return;
+      const target = !maintenance;
+      const cur = S.courts.find(c => c.courtId === courtId);
+      const content = target
+        ? (cur && cur.currentOrder ? '该场地当前有进行中订单。暂停仅禁止新开单；如需释放占用请先执行「异常释放」。是否继续？' : '暂停后用户将无法在该场地开场。是否继续？')
+        : '恢复后用户可重新在该场地扫码开场。是否继续？';
+      showModal({
+        title: (target ? '暂停开放 ' : '恢复开放 ') + courtName, content,
+        confirmText: target ? '确认暂停' : '确认恢复',
+        onConfirm: () => {
+          const res = adminSetCourtStatus(courtId, target, target ? '管理员暂停场地开放' : '管理员恢复场地开放', UI.isAdmin);
+          if (!res.ok) showToast(res.message);
+          render();
+        }
+      });
+    },
+    viewCourtProof(courtId) {
+      const o = getDemoOrderByCourt(courtId);
+      const name = (S.courts.find(c => c.courtId === courtId) || {}).name || courtId;
+      showProofModal(name + ' · 付款凭证', o && o.proofData ? o.proofData : '',
+        '该演示订单未附付款截图（初始化演示数据）。从首页空闲场地登记一笔并选择/上传凭证后，即可在此查看。');
+    },
+    viewOrderProof(id) {
+      const o = getOrderById(id);
+      if (!o) return;
+      showProofModal(((S.courts.find(c => c.courtId === o.courtId) || {}).name || o.courtId) + ' · 付款凭证', o.proofData || '',
+        '该订单未附付款截图（初始化演示数据）。用户申报金额 ¥' + o.totalAmount + '，核验状态：未通过支付平台自动核验。');
+    }
+  };
+  window.API = API;
+  function renderBookingOnly() {
+    const el = document.getElementById('view');
+    if (UI.view !== 'booking' || !el) return;
+    el.innerHTML = renderBooking();
+  }
+
+  // URL 参数：?court=court_D 直接进登记页（模拟场地码），?view=admin 进管理端
+  const params = new URLSearchParams(location.search);
+  const paramCourt = params.get('court');
+  if (paramCourt && COURTS.some(c => c.courtId === paramCourt)) { UI.courtId = paramCourt; UI.view = 'booking'; }
+  else if (params.get('view') === 'admin') UI.view = 'admin';
+  render();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
